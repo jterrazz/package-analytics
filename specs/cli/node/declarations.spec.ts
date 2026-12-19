@@ -8,9 +8,9 @@ describe('declarations', () => {
         // Given - a consumer's module typed by an event catalogue, with the compiler beside the packed package
         const result = await cli
             .link('@jterrazz/analytics', packed())
-            .link('typescript')
+            .link('tsrs')
             .fixture(directory('./__fixtures__/consumer/'))
-            .exec('node_modules/typescript/bin/tsc -p .');
+            .exec('node_modules/tsrs/bin/tsrs -p .');
 
         // Then - both adapters satisfy the typed port, an undeclared event and a wrong property are refused where the consumer expects it, and the compiler reports nothing
         expect(result.exitCode).toBe(0);
