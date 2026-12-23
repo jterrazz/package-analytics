@@ -46,9 +46,10 @@ the analytics server.
 npm install @jterrazz/analytics
 ```
 
+Save this as `try.mjs`:
+
 ```js
 import { OpenPanelAnalyticsAdapter } from '@jterrazz/analytics';
-// try.mjs
 import { createServer } from 'node:http';
 
 const server = createServer(async (request, response) => {
