@@ -1,27 +1,21 @@
-# The @jterrazz/analytics manual
+# Documentation map
 
-Vendor-neutral product analytics for Node.js apps: one port, pluggable adapters. What the package is and how an app starts using it is the repository's README; this page lists every page of the manual, by what the reader came to do.
+Every page of the manual, by what you came to do. To install the package and send a first event, start with the [README](../README.md).
 
-## Guides
+## Do something
 
-| Page                         | Answers                                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| [Develop](guides/develop.md) | Changing the package: the declaration, the gestures, where a new file goes, what it owes |
-| [Test](guides/test.md)       | Proving a change: the specs that install the tarball, the ingest they read, the mutants  |
-| [Release](guides/release.md) | How the package is published, and who cuts a release                                     |
+- [Develop](guides/develop.md): change the package, and know where a new file goes.
+- [Test](guides/test.md): prove the change on the package as a user installs it.
+- [Release](guides/release.md): publish a version to npm.
 
-## Concepts
+## Understand
 
-| Page                                     | Answers                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| [Architecture](concepts/architecture.md) | The port, the adapters, what the port deliberately excludes, the public surface |
+- [Architecture](concepts/architecture.md): one event followed from your code to the vendor, and why the interface leaves so much out.
 
-## Reference
+## Look up
 
-| Page                              | Answers                                                                            |
-| --------------------------------- | ---------------------------------------------------------------------------------- |
-| [Adapters](reference/adapters.md) | Each adapter's configuration, what it sends for each port call, and request scopes |
+- [Adapters](reference/adapters.md): every option, what each call sends, request scopes, the tracking plan and the browser entry.
 
 ## Decisions
 
-The records of decisions this package alone took are in [`decisions/`](decisions/), numbered in the order they were taken, the mold `_template.md` beside them. A decision spanning several repositories is recorded by the corpus that spans them.
+- [`decisions/`](decisions/) will hold the choices this package makes alone. None is recorded yet, only the template. A decision that spans several repositories is recorded where they meet, not here.

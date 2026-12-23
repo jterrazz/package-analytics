@@ -15,7 +15,7 @@ The corpus is `docs/` + `README.md`, mapped by `docs/README.md`. Decisions this 
 | Working on                                                    | Read                            |
 | ------------------------------------------------------------- | ------------------------------- |
 | the port/adapter shape, the public surface                    | `docs/concepts/architecture.md` |
-| the declaration, the gestures, where a new file goes          | `docs/guides/develop.md`        |
+| the commands, the configuration, where a new file goes        | `docs/guides/develop.md`        |
 | the specs, the ingest double, the mutation verdict            | `docs/guides/test.md`           |
 | the release, and who is allowed to cut one                    | `docs/guides/release.md`        |
 | `OpenPanelAnalyticsAdapter` / `NoopAnalyticsAdapter` in depth | `docs/reference/adapters.md`    |
@@ -24,7 +24,7 @@ The manual is cut by its reader's need (`guides/`, `concepts/`, `reference/`), t
 
 ## Setup and commands
 
-The gestures (`make install` (`npm ci`, never a plain `npm install`, which can rewrite the lockfile), `make build`, `make lint`, `make fix`, `make test`, `make mutation`, `make check`) and what each runs are [Develop § The gestures](docs/guides/develop.md#the-gestures)'s.
+The commands (`make install` (`npm ci`, never a plain `npm install`, which can rewrite the lockfile), `make build`, `make lint`, `make fix`, `make test`, `make mutation`, `make check`) and what each runs are [Develop § The commands](docs/guides/develop.md#the-commands)'s.
 
 ## Standing rule
 

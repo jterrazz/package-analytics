@@ -1,48 +1,62 @@
 # Develop
 
-How a change to this package is made: the declaration every config follows, the gestures, where a new file goes, and what a change owes. What the package is made of is [Architecture](../concepts/architecture.md).
+Change the package, check it, and know where your file belongs. You need Node.js 24 or later, `make`, and a clone of this repository.
 
-## The declaration
+## Check that it works
 
-`@jterrazz/typescript` supplies the whole toolchain (build, type-check, lint, format, unused code, mutation) from one devDependency, and `studio.config.ts` says what this package is: a `library` on `node`, held to `@jterrazz/test`'s preset. Every other config follows from that line:
+1. **Install.** This runs `npm ci`, which never rewrites the lockfile as `npm install` can.
 
-- `oxlint.config.ts`, `oxfmt.config.ts`, `tsconfig.json` and `vitest.config.ts` are the one-line derivations `typescript fix` writes and `typescript check` refuses to see edited;
-- knip, the build and Stryker are configured by the commands that run them, from the declaration and the manifest;
-- the published entry is read off `package.json#exports`: `.` from `src/index.ts`, `./browser` from `src/index.browser.ts`.
+    ```sh
+    make install
+    ```
 
-The declaration holds no override: `NoopAnalyticsAdapter` lives in `noop.adapter.ts`, the name under which the standard's rulebook lets a null object answer its port by doing nothing.
+2. **Run the whole check**, the one to run before a commit: lint, tests, then [mutation](test.md#would-a-test-notice).
 
-## The gestures
+    ```sh
+    make check
+    ```
 
-| Gesture         | Runs                                                                                                        |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `make install`  | `npm ci`, once per change of the lockfile                                                                   |
-| `make build`    | `typescript build`: the entry the manifest publishes, into `dist/`                                          |
-| `make lint`     | `typescript check`: every pass, after a build, since the Publish (packaging) pass reads `dist/`             |
-| `make fix`      | `typescript fix`: the derived files, the formatter, the fixable findings                                    |
-| `make test`     | the specs, after a build, since they install the tarball `npm pack` writes from `dist/` ([Test](test.md))   |
-| `make mutation` | `typescript mutation`: the zero-survivor verdict over the lines a change touches ([Test](test.md#mutation)) |
-| `make check`    | `make lint`, `make test`, then `make mutation`: the gate before a commit                                    |
+    Run it once before you edit anything. If it fails then, the problem is not your change.
 
-Build, test and lint output lands under `.artifacts/`, which `.gitignore` ignores whole; `dist/` is the published product, not an artefact.
+## The commands
+
+| Command         | What it does                                                                       |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `make install`  | `npm ci`, once per change of the lockfile                                          |
+| `make build`    | `typescript build`: writes both published entries into `dist/`                     |
+| `make lint`     | Builds, then `typescript check`: types, lint, format, unused code, docs, packaging |
+| `make fix`      | `typescript fix`: rewrites the derived files, formats, repairs what it can         |
+| `make test`     | Builds, then runs the [specs](test.md)                                             |
+| `make mutation` | Builds, then checks that the tests notice a broken line                            |
+| `make check`    | `lint`, `test`, `mutation`, in that order                                          |
+
+Lint and test build first because both read `dist/`, the package as it is published. Reports go to `.artifacts/`, which Git ignores.
 
 ## Where a new file goes
 
-| Adding                           | Goes in                                                                                                  |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| a new adapter                    | `src/adapters/<vendor>.adapter.ts`, a class implementing `AnalyticsPort`                                 |
-| a public re-export               | `src/index.ts`, the Node entry                                                                           |
-| a browser-only export            | `src/index.browser.ts`                                                                                   |
-| a behaviour a consumer relies on | a spec under `specs/cli/node/`, driving the packed package from a consumer's project ([Test](test.md))   |
-| a module test                    | `<folder>/__tests__/<module>.test.ts`, kept only on the criteria [Test](test.md#what-earns-a-test) names |
+| You add                         | Put it in                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| An adapter for another vendor   | `src/adapters/<vendor>.adapter.ts`, a class implementing `AnalyticsPort`                            |
+| Something apps can import       | An export in `src/index.ts`                                                                         |
+| Something only a web page needs | `src/index.browser.ts`                                                                              |
+| A behaviour an app relies on    | A spec in `specs/cli/node/`                                                                         |
+| A test of one module            | `<folder>/__tests__/<module>.test.ts`, in the [rare cases](test.md#what-earns-a-test) that need one |
 
-A change to the port itself touches every adapter that implements it: widening it obliges a new method on `NoopAnalyticsAdapter` and on `OpenPanelAnalyticsAdapter` alike, and the compiler is what says so first.
+If you add a method to the port, both adapters need it. The compiler tells you before any test does.
+
+## One file configures the tools
+
+`studio.config.ts` says what this package is: a `library` on `node`, using the `@jterrazz/test` preset. [`@jterrazz/typescript`](https://github.com/jterrazz/package-typescript) derives every tool from it: build, types, lint, format, unused code, mutation.
+
+Do not edit `oxlint.config.ts`, `oxfmt.config.ts`, `tsconfig.json` or `vitest.config.ts`. `make fix` writes them, and `make lint` refuses a manual change, so every repository keeps the same rules.
 
 ## What a change owes
 
-A new or changed export reaches the root `README.md`, the page of this manual that owns it and the `skills/studio-analytics/` skill in the same change: none of the three is generated, so nothing catches a stale one. A comment states the kind of thing the code cannot say (`invariant:`, `hazard:`, `outside:`, `value:`) or is not written; every exported symbol keeps a one-line hover, and so does a field of one whose name does not say it all.
+- **A new or changed export** also updates the [README](../../README.md), the page here that covers it, and `skills/studio-analytics/`. None is generated, so nothing warns you when one goes stale.
+- **A comment** says only what the code cannot, and starts with its kind: `invariant:`, `hazard:`, `outside:` or `value:`.
+- **An exported symbol** keeps a one-line description, shown on hover in an editor. So does a field whose name does not say it all.
 
-## Related
+## Next
 
-- [Architecture](../concepts/architecture.md): the port and adapters these files implement.
-- [Test](test.md): how a change to one of them is proven.
+- [Test](test.md) shows how to prove your change the way a user would meet it.
+- [Architecture](../concepts/architecture.md) explains why the port and the adapters are apart.

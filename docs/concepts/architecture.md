@@ -1,29 +1,71 @@
-# Architecture
+# Your code never names the vendor
 
-One port, and adapters that implement it: vendor-neutral product analytics with no framework or backend baked into the type a caller depends on. What each adapter sends for each call is [Adapters](../reference/adapters.md)'s; this page owns the shape.
+Your app calls one interface, `AnalyticsPort`, and an adapter turns each call into what a vendor expects. Knowing where that line sits tells you what to pass, what to leave out, and which file to open.
 
-## The port
+## One event, from the click to the vendor
 
-`src/ports/analytics.ts` exports `AnalyticsPort<TEvents>`, the one type an application depends on: `track`, `page`, `revenue`, `identify`, `increment`, `decrement`, `setGlobalProperties`, and `child` for request-scoped instances. `AnalyticsEvents` is the constraint a tracking plan meets, not a type to extend: an app writes its plan as a plain object type, and `track` narrows `event` to that plan's keys and its properties to that event's shape, so an unknown event name fails at compile time rather than silently reaching a vendor. An extension of `AnalyticsEvents` keeps its string index and lets every name through; [Adapters § The tracking plan](../reference/adapters.md#the-tracking-plan) owns the rule. Every optional input reads `undefined` as absent, so a consumer compiled with `exactOptionalPropertyTypes` (every `@jterrazz/typescript` preset sets it) passes `process.env.X` or `session?.userId` as it comes.
+A reader shares an article. Your server handles the request:
 
-Deliberately absent from the port: sessions, bounce rate, page duration, geolocation, device/browser/OS detection and UTM attribution. A backend derives all of these server-side from `child`'s request context (`ip`, `userAgent`) and from the full URL a `page()` call carries; the port exposes those inputs and never asks a caller to compute the outputs itself.
+1. **The app already holds one adapter**, an `OpenPanelAnalyticsAdapter` created when it started.
+2. **The request takes a child of it**: `analytics.child({ ip, userAgent, profileId })`. The child carries this reader's context. The parent is untouched, so two requests never mix.
+3. **Your code calls** `track('article_shared', { properties: { channel: 'x' } })`. It only knows the port.
+4. **The adapter sends** one `POST <apiUrl>/track`, with the reader's address and browser as headers.
+5. **OpenPanel works out the rest**: the country from the address, the device from the browser.
 
-## The adapters
+```text
+one adapter for the app
+      │
+      │  child({ ip, userAgent })
+      ▼
+one scope for the request
+      │
+      │  track('article_shared')
+      ▼
+POST <apiUrl>/track
+      │
+      ▼
+OpenPanel derives country, device
+```
 
-`src/adapters/` holds one file per adapter, each a class implementing `AnalyticsPort` and nothing else. There is no shared base class, because the port itself is the only contract two adapters need in common:
+## The port asks only for what you know
 
-- `noop.adapter.ts`: `NoopAnalyticsAdapter`, every method a resolved no-op: the null object an app hands its own tests.
-- `open-panel.adapter.ts`: `OpenPanelAnalyticsAdapter`, backed by `@openpanel/sdk`.
+`AnalyticsPort` lives in `src/ports/analytics.ts` and has eight members: `track`, `page`, `revenue`, `identify`, `increment`, `decrement`, `setGlobalProperties` and `child`.
 
-An adapter imports the port; the port never imports an adapter. Adding a third vendor is a new file in this folder, never a change to `src/ports/analytics.ts`: the port is the stable surface every adapter is measured against. The package has no container and no composition root: an app constructs the adapter it wants in its own.
+Sessions, bounce rate, page duration, geolocation, device, browser, system and UTM attribution are missing on purpose. A backend derives them from the `ip` and `userAgent` you give `child`, and from the full URL you give `page`. If each app computed them too, two apps would count the same visit differently.
 
-## The public surface
+Every optional input reads `undefined` as absent. You can pass `process.env.X` or `session?.userId` as it comes, even under TypeScript's `exactOptionalPropertyTypes`.
 
-`src/index.ts` is the Node entry, re-exporting the port's types and both adapter classes. `package.json`'s `exports` publishes it as `.`, an ESM and a CommonJS build under `dist/`, built by `typescript build`.
+## The compiler knows your events
 
-`src/index.browser.ts` is the browser entry, published as `./browser` (ESM only, backed by `@openpanel/web`). It is not an adapter of the port: a document has no request scope, no profile and no revenue, so it exports `installBrowserAnalytics` alone, which owns the bootstrap every site of the estate repeated. It reports only from a production build served on the site's own host, sends the page view with the URL minus its hash, sets the `app` and `environment` global properties, owns the document once, and returns a `track` that never throws, or `undefined` when it refused to install.
+You describe your events as a plain object type, the tracking plan. `track('user_signd_up')` then fails when you compile, instead of creating a second event nobody notices in a dashboard. [The tracking plan](../reference/adapters.md#the-tracking-plan) shows how to write one, and the one form that silently checks nothing.
 
-## Related
+## A new vendor is one new file
 
-- [Develop](../guides/develop.md): the toolchain, and where a new adapter's files go.
-- [Adapters](../reference/adapters.md): what each adapter maps the port onto.
+`src/adapters/` holds one class per file:
+
+- `noop.adapter.ts` is `NoopAnalyticsAdapter`: every method does nothing, which is what your tests need.
+- `open-panel.adapter.ts` is `OpenPanelAnalyticsAdapter`, built on `@openpanel/sdk`.
+
+An adapter imports the port, and the port never imports an adapter. A third vendor is therefore a new file here, with no change to the port or to the apps. There is no shared base class, because the port is all two adapters have in common.
+
+The package never picks an adapter for you. Your app creates the one it wants where it starts.
+
+## A web page is a different case
+
+A page has one visitor, no request to scope and no revenue to record. So `@jterrazz/analytics/browser` is not an adapter of the port. It exports one function, `installBrowserAnalytics`, from `src/index.browser.ts`, built on `@openpanel/web`.
+
+It answers with a `track` that never throws, or with `undefined` when it refused to install: in a development build, on another host than the site's, or when the page already has one. [The browser entry](../reference/adapters.md#the-browser-entry) lists its options.
+
+## Two entries are published
+
+| You import                    | Built from             | Formats          |
+| ----------------------------- | ---------------------- | ---------------- |
+| `@jterrazz/analytics`         | `src/index.ts`         | ESM and CommonJS |
+| `@jterrazz/analytics/browser` | `src/index.browser.ts` | ESM only         |
+
+The first carries the port's types and both adapters. Nothing else can be imported, so any other file is free to move.
+
+## Next
+
+- [Adapters](../reference/adapters.md) lists each option and the exact request each call sends.
+- [Develop](../guides/develop.md) shows where your own adapter goes.

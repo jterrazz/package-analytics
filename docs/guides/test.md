@@ -1,49 +1,79 @@
 # Test
 
-What proves a change here is a specification of what a consumer meets: the package installed from the tarball `npm pack` writes, driven from a consumer's project by `node`, and what an OpenPanel instance receives from it. There is no module test today.
+Prove a change on the package a user really installs. Each spec packs the tarball npm would publish, drops it into a small project, runs it with `node`, and reads what an OpenPanel server receives.
 
-```bash
-make test       # builds, then typescript test: the specs the change reaches, none on a proven tree
-make mutation   # the zero-survivor verdict over the change
+```sh
+make test
 ```
 
-## The specs
+It builds, then runs the specs your change reaches. If nothing changed since they last passed, it runs none.
 
-`specs/cli/` holds one runner, `cli.specification.ts`, which runs `node` with `TZ=UTC` and no `OPENPANEL_API_URL` inherited from the shell. Its specs sit in `specs/cli/node/`: each lays the consumer project of `__fixtures__/consumer/` in a fresh working directory and links the package into it with `.link('@jterrazz/analytics', packed())`: the tarball beside `@openpanel/sdk` (the one package its `dependencies` name), never the checkout's whole install. So a file `files` leaves out or an import the manifest does not declare fails here as it would for a consumer.
+> [!IMPORTANT]
+> The specs read `dist/`, not `src/`. If you run `npx vitest` yourself after an edit, run `make build` first, or you test the previous version.
 
-| Spec                   | Proves                                                                                                                                                                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subpaths.spec.ts`     | the ESM and CommonJS builds name the same two adapters                                                                                                                                                                                                      |
-| `declarations.spec.ts` | a consumer's tracking plan, and inputs read from the environment, compile against the shipped `.d.ts` under the strict flags every estate preset sets, both adapters satisfy the typed port, and an undeclared event or property value is refused           |
-| `events.spec.ts`       | `track`, `page` and `revenue` as the track requests OpenPanel reads, global properties set at construction and later, and the client's credentials as headers                                                                                               |
-| `profiles.spec.ts`     | `increment`, `decrement` and `identify` as profile updates (which fields stay top-level, which join the properties), and identify binding later events                                                                                                      |
-| `scopes.spec.ts`       | a `child(context)` sending the visitor's ip, user-agent, profile, device and locale with its events, a nested child keeping what it does not restate, an empty context field sent as nothing, the parent untouched                                          |
-| `browser.spec.ts`      | the `./browser` entry in a document served from the site's host: one page view without its hash and the events with the app and environment, one owner per document, nothing from a development build or another host, and a down collector costing nothing |
-| `noop.spec.ts`         | the no-op adapter's one promise: no event leaves, from every port call, through a child scope, after a guard that reports and refuses any outbound request (`offline.mjs`, imported first: `NODE_OPTIONS` is the mutation run's, never a spec's)            |
+## Why the tarball
 
-The specs pack `dist/`, never `src/`: `make test` builds first, but `npx vitest`, or one spec run on its own, straight after an edit tests the previous build, so run `make build` before it.
+A test that imports `src/` passes even when the published package is broken: a file missing from the tarball, or a dependency nobody declared. Here the project gets the tarball and its declared dependencies, never this repository's own `node_modules`. What would fail for a user fails for you.
 
-## The ingest
+## What each spec proves
 
-`events`, `profiles` and `scopes` start an OpenPanel ingest (`__setup__/ingest.ts`) on a free local port inside the test, hand its URL to the consumer as `OPENPANEL_API_URL`, and compare what it received whole: one line per request, with its method and path, the headers an instance reads (the client id and secret, the client ip, the user-agent) and the body as sent. The consumer awaits each call, so the lines come in the order it made them. A one-shot `exec` spawns the consumer asynchronously, so the ingest in the test's own process answers it.
+They live in `specs/cli/node/`, and share the project in `__fixtures__/consumer/`.
 
-## Re-recording a golden
+| Spec                   | Proves                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subpaths.spec.ts`     | ESM and CommonJS expose the same two adapters                                                                                               |
+| `declarations.spec.ts` | A tracking plan compiles under strict flags, and an unknown event or property does not                                                      |
+| `events.spec.ts`       | What `track`, `page` and `revenue` send, with global properties and credentials                                                             |
+| `profiles.spec.ts`     | What `increment`, `decrement` and `identify` send, and that `identify` binds later events                                                   |
+| `scopes.spec.ts`       | A child sends its visitor's context, a nested child keeps it, the parent is untouched                                                       |
+| `browser.spec.ts`      | One page view without its hash, one install per page, nothing from a development build or another host, no crash when the collector is down |
+| `noop.spec.ts`         | The no-op adapter attempts no request, whichever method you call                                                                            |
 
-A value in place is rewritten from the actual output by `TEST_UPDATE=1 npx vitest run <spec>` (after `make build`). Read the diff: the re-record is the new claim, and every changed line in it is a behaviour that changed.
+`cli.specification.ts` runs them in UTC and clears `OPENPANEL_API_URL`, so your own shell cannot change a result.
 
-## What earns a test
+## The pretend OpenPanel
 
-A behaviour a consumer relies on is specified through the packed package. A module test is kept only for a pure algorithm whose edges are cheaper at its own level, or for a failure no consumer's run can provoke honestly; neither adapter is either, so the two module tests the package once had (one spying on the SDK's prototype, one asserting only that nothing throws) and the integration spec that imported `src/` were replaced by the specs above.
+`events`, `profiles`, `scopes` and `browser` start a small server on a free local port (`__setup__/ingest.ts`). It keeps one line per request: method, path, the headers OpenPanel reads, and the body. The spec compares those lines whole, so an extra field fails as surely as a missing one. Here is one line, folded to fit:
 
-## Mutation
+```text
+POST /api/track
+  [openpanel-client-id=browser-client
+   user-agent=node]
+  {"type":"track","payload":{
+    "name":"cart_opened",
+    "properties":{}}}
+```
 
-`make mutation` runs `typescript mutation`: Stryker mutates the lines a change touched that no module test runs, rebuilds, and runs every spec against each mutant; the packed tarball carries the mutant. A mutant that a test runs and none detects fails the gate. Measure a whole branch with `npx typescript mutation --since <commit>`, or every line of the sources with `--mutate`, its ranges comma-separated:
+## When the expected output changes
 
-```bash
+If you meant to change what is sent, rewrite the expected values:
+
+```sh
+make build
+TEST_UPDATE=1 npx vitest run specs/cli/node/events.spec.ts
+```
+
+Then read the diff. Each changed line is a behaviour your users will see change.
+
+## Would a test notice?
+
+`make mutation` answers that. Stryker breaks the lines you changed, one at a time, rebuilds, and runs the specs. If a broken line passes every spec that runs it, the check fails: that line could break tomorrow in silence.
+
+| To measure     | Run                                        |
+| -------------- | ------------------------------------------ |
+| Your change    | `make mutation`                            |
+| A whole branch | `npx typescript mutation --since <commit>` |
+| Every source   | The command below                          |
+
+```sh
 npx typescript mutation --mutate "$(ls src/*.ts src/*/*.ts | sed 's/$/:1-400/' | paste -sd, -)"
 ```
 
-## Related
+## What earns a test
 
-- [Develop](develop.md): the gestures, and where a new file goes.
-- [Adapters](../reference/adapters.md): what each request the specs read is made of.
+A behaviour an app relies on gets a spec here. A test of one module is kept only for a pure algorithm with many edge cases, or a failure no real run can cause honestly. Neither adapter has either, so there is no module test today.
+
+## Next
+
+- [Adapters](../reference/adapters.md) explains each request the specs compare.
+- [Release](release.md) shows how a proven change reaches npm.
